@@ -2,7 +2,7 @@
 
 ## What This Product Is
 
-The King Makers Scheduling Agent is a standalone AI-as-a-Service (AIaaS) product under King Makers. It is an autonomous scheduling agent that manages calendars, books appointments, resolves conflicts, and sends notifications on behalf of tenants (businesses or individuals). It is designed to operate with minimal human intervention, with the degree of autonomy configurable per tenant.
+The King Makers Scheduling Agent is a multi-tenant AI-as-a-Service product under King Makers. It assigns employees to shifts by filtering every employee-shift pair through deterministic hard constraints first, time off, availability, role match, and an hours or days cap, then having Claude reason over the remaining eligible candidates using each tenant's configured priorities. Nothing is final until a manager explicitly approves and publishes it through a forward-only status workflow. There is no autonomous or unsupervised mode: every schedule requires human approval before it goes live.
 
 ## Architecture
 
@@ -34,15 +34,9 @@ kingmakers-scheduling-agent/
 | Email | Resend |
 | Hosting | Render (planned) |
 
-## Autonomy Model
+## Human Approval Workflow
 
-Autonomy is configurable per tenant. Each tenant has an `autonomy_level` setting that controls how much the agent can do without human approval:
-
-- **`supervised`** — Every agent action requires explicit tenant approval before execution. The agent proposes; the human decides.
-- **`semi-autonomous`** — The agent acts autonomously for low-stakes operations (e.g., confirming an existing slot) but escalates for high-stakes ones (e.g., cancelling a paid booking, double-booking resolution).
-- **`autonomous`** — The agent acts fully on its own. Actions are logged and the tenant receives a summary notification after the fact.
-
-The autonomy level is stored in the `tenants` table and enforced in the agent service layer before any side-effectful tool is invoked.
+Every schedule the agent generates goes through an explicit, forward-only approval workflow before it is visible to staff: `draft → pending_approval → approved → published`, with no backward moves. A manager must take a deliberate action at each step, submit, approve, then publish, and the system stamps who approved it and when. There is no mode in which the agent acts on its own or publishes anything without that sequence completing. This is enforced server-side by the `transition_schedule_status` RPC (migration `015`), not just in the frontend, so it cannot be bypassed by calling the API directly.
 
 ## Multi-Tenant Isolation
 
